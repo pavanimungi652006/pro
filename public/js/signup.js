@@ -1,14 +1,9 @@
+import { auth, db } from './firebase.js';
+import { createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/9.15.0/firebase-auth.js";
+import { setDoc, doc } from "https://www.gstatic.com/firebasejs/9.15.0/firebase-firestore.js";
+
 const signupBtn = document.getElementById('signupBtn');
 const msg = document.getElementById('msg');
-
-async function apiSignup(body){
-  const res = await fetch('/api/signup', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
-  });
-  const data = await res.json().catch(()=>({}));
-  if (!res.ok) throw data;
-  return data;
-}
 
 signupBtn.addEventListener('click', async ()=>{
   const name = document.getElementById('name').value;
@@ -17,11 +12,18 @@ signupBtn.addEventListener('click', async ()=>{
   msg.innerHTML = '';
   if (!email || !password) { msg.innerHTML = '<div class="alert alert-danger">Email and password required</div>'; return; }
   try{
-    const res = await apiSignup({ name, email, password });
+    // Create user with Firebase Auth
+    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+    const user = userCredential.user;
+
+    // Save user details in Firestore
+    await setDoc(doc(db, "users", user.uid), { name, email });
+
     // On success, navigate to customer login page (do not auto-login)
     msg.innerHTML = '<div class="alert alert-success">Account created. Redirecting to login...</div>';
     setTimeout(()=>{ window.location = '/customer.html'; }, 1200);
   }catch(err){
-    msg.innerHTML = `<div class="alert alert-danger">${err.error || 'Signup failed'}</div>`;
+    const errorMessage = err.message || 'Signup failed';
+    msg.innerHTML = `<div class="alert alert-danger">${errorMessage}</div>`;
   }
 });
